@@ -74,7 +74,7 @@ const isHiddenModel = (m) => {
 const callRoute = async (path, init) => {
   let res
   try {
-    res = await fetch(path, init)
+    res = await fetch(path, Object.assign({ credentials: 'same-origin' }, init))
   } catch (error) {
     throw new Error('网络请求失败：' + errorText(error))
   }

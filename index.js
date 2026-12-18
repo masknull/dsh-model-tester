@@ -11,13 +11,12 @@
  *                              {provider, model}, returning availability,
  *                              TPS, first-token latency, and total elapsed
  *
- * Requests are gated through the client-connection service's requestRejection,
- * the same trust boundary open-in-app uses for its routes.
+ * Requests are authenticated by webServer.register's default `auth: 'required'` policy.
  */
 
 export const name = 'model-tester'
 
-export const inject = ['llm', 'settings', 'timer', 'webServer', 'connection']
+export const inject = ['llm', 'settings', 'timer', 'webServer']
 
 const TIMEOUT_MS = 30000
 const MAX_BODY_BYTES = 65536
@@ -77,8 +76,6 @@ const readBoundedBody = (req) => new Promise((resolve, reject) => {
 export function apply(ctx) {
   const llm = ctx.llm
   const settings = ctx.settings
-  const connection = ctx.connection
-
   /** One request-scoped `describe()` snapshot; undefined until first read. */
   let describeSnapshot
 
@@ -331,15 +328,11 @@ export function apply(ctx) {
     return { ...(last || {}), mode: isThroughput ? 'throughput' : 'quick', attempts }
   }
 
+  // 路由鉴权由 DSH 0.3.0+ webServer.register 默认 auth:'required' 统一处理
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: LIST_ROUTE,
     handler: async (req, res) => {
-      const rejection = connection.requestRejection(req)
-      if (rejection !== undefined) {
-        sendJson(res, rejection, { code: 'unauthorized', message: 'unauthorized' })
-        return
-      }
       if (req.method !== 'GET') {
         sendJson(res, 405, { code: 'method-not-allowed', message: 'GET only' })
         return
@@ -356,11 +349,6 @@ export function apply(ctx) {
     kind: 'exact',
     path: TEST_ROUTE,
     handler: async (req, res) => {
-      const rejection = connection.requestRejection(req)
-      if (rejection !== undefined) {
-        sendJson(res, rejection, { code: 'unauthorized', message: 'unauthorized' })
-        return
-      }
       if (req.method !== 'POST') {
         sendJson(res, 405, { code: 'method-not-allowed', message: 'POST only' })
         return
